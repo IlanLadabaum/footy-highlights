@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="-2.2 -2.2 104.4 104.4">
+  <!-- Footy Highlights app icon. The rounded square spans 824/1024 px (Apple's macOS icon grid). -->
+  <!-- Render with scripts/render-icon.swift; it writes every size into Assets.xcassets/AppIcon.appiconset. -->
+  <defs>
+    <clipPath id="ballClip"><circle cx="50" cy="50" r="13"/></clipPath>
+    <g id="patches" fill="#15233F" stroke="#15233F" stroke-width="0.8" stroke-linejoin="round">
+      <polygon points="57.77,46.54 58.60,42.63 62.57,42.22 64.20,45.87 61.23,48.54"/>
+      <polygon points="55.69,56.32 59.66,55.90 61.29,59.55 58.32,62.22 54.86,60.23"/>
+      <polygon points="45.75,57.36 47.38,61.01 44.41,63.69 40.94,61.69 41.77,57.78"/>
+      <polygon points="41.69,48.23 38.72,50.91 35.25,48.91 36.08,45.00 40.06,44.58"/>
+      <polygon points="49.11,41.55 45.65,39.55 46.48,35.64 50.46,35.22 52.08,38.87"/>
+      <polygon points="53.11,48.62 52.28,52.53 48.30,52.94 46.67,49.29 49.64,46.62"/>
+      <line x1="53.11" y1="48.62" x2="57.95" y2="46.46"/>
+      <line x1="52.28" y1="52.53" x2="55.82" y2="56.47"/>
+      <line x1="48.30" y1="52.94" x2="45.65" y2="57.53"/>
+      <line x1="46.67" y1="49.29" x2="41.49" y2="48.19"/>
+      <line x1="49.64" y1="46.62" x2="49.09" y2="41.35"/>
+    </g>
+    <g id="playPause" transform="translate(49.9 50) scale(1.1) translate(-49.9 -50)" stroke-linejoin="round">
+      <path d="M44.2 46.4 L49.6 50 L44.2 53.6 Z"/>
+      <rect x="51.3" y="46.4" width="1.5" height="7.2" rx="0.3"/>
+      <rect x="54.1" y="46.4" width="1.5" height="7.2" rx="0.3"/>
+    </g>
+    <path id="arcTop" d="M20 38.2 A38 38 0 0 1 80 38.2" fill="none"/>
+    <path id="arcBottom" d="M18 70 A42 42 0 0 0 82 70" fill="none"/>
+  </defs>
+  <rect x="8" y="8" width="84" height="84" rx="19" fill="#1F8A4C"/>
+  <line x1="8" y1="51" x2="92" y2="51" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/>
+  <circle cx="50" cy="51" r="23.1" fill="#1F8A4C" stroke="#ffffff" stroke-width="2.8"/>
+  <!-- The ball is drawn at 13 units and scaled 1.375x around the circle's centre (50, 51). -->
+  <g transform="translate(50 51) scale(1.375) translate(-50 -50)">
+    <circle cx="50" cy="50" r="13" fill="#ffffff"/>
+    <g clip-path="url(#ballClip)"><use xlink:href="#patches"/></g>
+    <circle cx="50" cy="50" r="13" fill="none" stroke="#15233F" stroke-width="0.8"/>
+    <use xlink:href="#playPause" fill="#ffffff" stroke="#ffffff" stroke-width="1.9"/>
+    <use xlink:href="#playPause" fill="#FF0000" stroke="#15233F" stroke-width="0.6"/>
+  </g>
+  <text font-size="10.5" font-weight="500" fill="#ffffff" font-family="-apple-system, 'SF Pro Text', system-ui, sans-serif"><textPath xlink:href="#arcTop" startOffset="50%" text-anchor="middle">Footy</textPath></text>
+  <text font-size="8.6" font-weight="500" fill="#ffffff" font-family="-apple-system, 'SF Pro Text', system-ui, sans-serif"><textPath xlink:href="#arcBottom" startOffset="50%" text-anchor="middle">Highlights</textPath></text>
+</svg>
