@@ -17,6 +17,8 @@ struct SettingsView: View {
 }
 
 struct KeysSettings: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         Form {
             KeyField(
@@ -27,6 +29,10 @@ struct KeysSettings: View {
             KeyField(
                 kind: .footballData, title: "football-data.org key", required: false,
                 links: [("Register for a free key", Formatting.footballDataKeyURL)])
+            KeyField(
+                kind: .bzzoiro, title: "Bzzoiro Sports Data key", required: false,
+                links: [("Register for a free key", Formatting.bzzoiroKeyURL)],
+                note: BzzoiroKeyText.usedFor(model.bzzoiroLeagueNames))
             Link("Step-by-step setup guide", destination: Formatting.readmeURL)
         }
         .formStyle(.grouped)
@@ -38,12 +44,16 @@ struct KeyField: View {
     let title: String
     let required: Bool
     let links: [(String, URL)]
+    var note: String?
     @Environment(AppModel.self) private var model
     @State private var value = ""
     @State private var saved = false
 
     var body: some View {
         Section {
+            if let note {
+                Text(note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             SecureField(title, text: $value, prompt: Text(placeholder))
             HStack {
                 Text(status).font(.caption).foregroundStyle(.secondary)

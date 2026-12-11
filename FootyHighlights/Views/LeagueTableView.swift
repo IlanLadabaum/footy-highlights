@@ -202,7 +202,7 @@ extension TableZoneKind {
     /// Greens for good outcomes (darkest = best), reds for bad ones; none of them close to the highlight blue.
     var color: Color {
         switch self {
-        case .championsLeague, .knockouts, .promotion: Color(red: 0.10, green: 0.55, blue: 0.25)
+        case .championsLeague, .knockouts, .promotion, .playoffs: Color(red: 0.10, green: 0.55, blue: 0.25)
         case .championsLeagueQualifying: Color(red: 0.22, green: 0.66, blue: 0.30)
         case .europaLeague, .knockoutPlayoff, .promotionPlayoff: Color(red: 0.42, green: 0.74, blue: 0.24)
         case .conferenceLeague: Color(red: 0.66, green: 0.80, blue: 0.26)

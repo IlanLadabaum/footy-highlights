@@ -25,6 +25,49 @@ struct TitleParserTests {
         }
     }
 
+    @Test func nwslOfficialChannel() {
+        // Synthetic titles in the NWSL channel's formats.
+        for title in [
+            "FULL HIGHLIGHTS | Gotham FC vs. Seattle Reign",
+            "FULL HIGHLIGHTS |  Gotham FC vs Seattle Reign",
+            "FULL HIGHLIGHTS: Gotham FC vs. Seattle Reign",
+            "Gotham FC vs. Seattle Reign - Game Highlights_5/10/26",
+        ] {
+            let parsed = parser.parse(title: title, channelKey: "nwsl")
+            #expect(parsed?.competitionId == "NWSL", "\(title)")
+            #expect(parsed?.home == "Gotham FC", "\(title)")
+            #expect(parsed?.away == "Seattle Reign", "\(title)")
+        }
+        for title in [
+            "Gotham FC vs. Seattle Reign Preview",
+            "Top 10 Goals of the Month | NWSL",
+            "Player of the Week | FULL HIGHLIGHTS",
+        ] {
+            #expect(parser.parse(title: title, channelKey: "nwsl") == nil, "\(title)")
+        }
+    }
+
+    @Test func wslOfficialChannelSkipsTheTeaser() {
+        // Synthetic titles: a teaser, then the teams, then "Barclays WSL" and the season.
+        for title in [
+            "Big Teaser Here! | Chelsea v Arsenal | Barclays WSL 26/27",
+            "Big Teaser Here! | Chelsea v Arsenal Highlights | Barclays WSL 2026-27",
+        ] {
+            let parsed = parser.parse(title: title, channelKey: "wsl")
+            #expect(parsed?.competitionId == "WSL", "\(title)")
+            #expect(parsed?.home == "Chelsea", "\(title)")
+            #expect(parsed?.away == "Arsenal", "\(title)")
+        }
+        for title in [
+            "FULL MATCH: Chelsea v Arsenal | Barclays WSL 26/27",
+            "Who wins? | Chelsea v Arsenal Preview | The Huddle Ep 10 | Barclays WSL 26/27",
+            "Big Teaser Here! | Round 3 Highlights | Subway Players Cup 26/27",
+            "Big Teaser Here! Chelsea v Arsenal Highlights | Barclays WSL 26/27",  // no separator: teams unclear
+        ] {
+            #expect(parser.parse(title: title, channelKey: "wsl") == nil, "\(title)")
+        }
+    }
+
     @Test func foxNationsLeague() {
         // Synthetic titles in FOX Sports' two formats (pipe since Nov 2026, football emoji before).
         for title in [
@@ -60,9 +103,12 @@ struct TitleParserTests {
         let carabaoNoRound = parser.parse(title: "A vs. B: Extended Highlights | Carabao Cup | CBS Sports Golazo", channelKey: "cbs")
         #expect(carabaoNoRound?.competitionId == "CARABAO")
         #expect(carabaoNoRound?.titleRound == nil)
+        let championship = parser.parse(
+            title: "Leeds vs. Derby: Extended Highlights | EFL Championship | CBS Sports Golazo", channelKey: "cbs")
+        #expect(championship?.competitionId == "CHAMPIONSHIP")
+        #expect(championship?.away == "Derby")
         for title in [
             "Celtic vs. Kairat: Extended Highlights | UCL Qualifiers - Play-off Leg 1 | CBS Sports Golazo",
-            "Leeds vs. Derby: Extended Highlights | EFL Championship | CBS Sports Golazo",
             "1964 FINAL | Mazzola vs. Puskás",
         ] {
             #expect(parser.parse(title: title, channelKey: "cbs") == nil, "\(title)")

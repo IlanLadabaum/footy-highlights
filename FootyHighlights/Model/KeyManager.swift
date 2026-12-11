@@ -45,7 +45,9 @@ struct KeyManager {
             sources[kind] = KeySource.none
             return nil
         }
-        let keys = APIKeys(youTube: resolve(.youTube, env.youTube), footballData: resolve(.footballData, env.footballData))
+        let keys = APIKeys(
+            youTube: resolve(.youTube, env.youTube), footballData: resolve(.footballData, env.footballData),
+            bzzoiro: resolve(.bzzoiro, env.bzzoiro))
         return (keys, sources)
     }
 

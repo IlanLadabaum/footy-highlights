@@ -43,9 +43,23 @@ final class AppModel {
     private(set) var library = Library.empty
     private(set) var keys = APIKeys(youTube: nil, footballData: nil)
     private(set) var keySources: [APIKeyKind: KeySource] = [:]
-    private(set) var isRefreshing = false
+    /// Any refresh is running or waiting its turn.
+    var isRefreshing: Bool { activeRefreshes > 0 }
+    private var activeRefreshes = 0
     /// A refresh is actually fetching (not skipped by the 15-minute rule): shows the "Loading highlights…" banner.
     private(set) var isLoadingHighlights = false
+    /// League → number of refreshes (running or queued) that will fetch it: the tile's spinner.
+    private var pendingLeagueCounts: [String: Int] = [:]
+    /// An every-league refresh is running or queued: the toolbar's Refresh waits for it rather than queueing another.
+    private(set) var isRefreshingAll = false
+    /// Refreshes run one after another (football-data's requests go through one throttle); this is the last one.
+    private var refreshChain: Task<Void, Never>?
+    /// When each league was last fully checked (videos and fixtures/table). Shown on its tile.
+    private(set) var leagueUpdated: [String: Date] = [:]
+    /// Leagues checked on launch (Settings → Leagues); nil = the default (see `launchLeagues`).
+    private(set) var launchLeagueChoice: [String]?
+    static let launchLeaguesKey = "launchLeagues"
+    static let maxLaunchLeagues = 10
     private(set) var lastRefresh: Date?
     private(set) var refreshErrors: [String] = []
     /// Set when a manual refresh was skipped because the data is fresh.
@@ -54,8 +68,25 @@ final class AppModel {
 
     var hasYouTubeKey: Bool { !(keys.youTube ?? "").isEmpty }
     var hasFootballDataKey: Bool { !(keys.footballData ?? "").isEmpty }
+    var hasBzzoiroKey: Bool { keys.value(.bzzoiro) != nil }
 
-    private let defaults: UserDefaults
+    /// Leagues whose fixtures and tables come from Bzzoiro (NWSL, WSL). They're off until a Bzzoiro key is saved.
+    var bzzoiroLeagues: [CompetitionConfig] { config.competitionsByPriority.filter { $0.bzzoiroLeagueId != nil } }
+
+    /// "NWSL and Women's Super League".
+    var bzzoiroLeagueNames: String { Formatting.list(bzzoiroLeagues.map(\.name)) }
+
+    /// The league can't be turned on yet: it needs a Bzzoiro key that isn't saved.
+    func needsMissingKey(_ competitionId: String) -> Bool {
+        config.competition(id: competitionId)?.bzzoiroLeagueId != nil && !hasBzzoiroKey
+    }
+
+    /// "a football-data.org key" / "a Bzzoiro key": what adds rounds and tables for this competition.
+    func fixtureKeyName(_ competition: CompetitionConfig) -> String {
+        competition.fixtureKey == .bzzoiro ? "a Bzzoiro Sports Data key" : "a football-data.org key"
+    }
+
+    fileprivate let defaults: UserDefaults
 
     init(store injected: Store? = nil, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -83,6 +114,7 @@ final class AppModel {
         revealMarksWatched = defaults.bool(forKey: Self.revealMarksWatchedKey)
         sourceOrder = defaults.dictionary(forKey: Self.sourceOrderKey) as? [String: [String]] ?? [:]
         queue = (defaults.stringArray(forKey: Self.queueDefaultsKey) ?? []).compactMap(MatchKey.init(string:))
+        launchLeagueChoice = defaults.stringArray(forKey: Self.launchLeaguesKey)
         rebuild()
     }
 
@@ -91,6 +123,10 @@ final class AppModel {
     func rebuild() {
         library = builder.build(
             fixtures: store.fixtures(), videos: store.videos(), flags: store.flags(), options: libraryOptions)
+        leagueUpdated = Dictionary(
+            uniqueKeysWithValues: config.competitions.compactMap { competition in
+                refresher.lastUpdated(competition.id, keys: keys, sourceOrder: sourceOrder).map { (competition.id, $0) }
+            })
     }
 
     private var libraryOptions: LibraryOptions {
@@ -99,23 +135,91 @@ final class AppModel {
             hasFixtureData: hasFootballDataKey)
     }
 
-    /// Launch and the Refresh button: refreshes only if the data is older than 15 minutes (per the plan).
+    private var enabledIds: Set<String> { Set(config.competitions.map(\.id).filter(isEnabled)) }
+
+    /// The toolbar's Refresh (on the home page): every followed league not updated in the last 15 minutes.
+    /// `force` (a new key, league or source) fetches them all.
     func refresh(force: Bool = false) async {
-        guard !isRefreshing, hasYouTubeKey else { return }
-        isRefreshing = true
-        isLoadingHighlights = refresher.isDue(force: force)
-        upToDateNotice = false
-        defer {
-            isRefreshing = false
-            isLoadingHighlights = false
+        if !force, isRefreshingAll { return }
+        await queueRefresh(enabledIds, force: force, all: true)
+    }
+
+    /// A league's own button, and Refresh inside a league: always fetches that league (no 15-minute wait).
+    func refreshLeague(_ competitionId: String) async {
+        guard isEnabled(competitionId), !isRefreshing(competitionId) else { return }
+        await queueRefresh([competitionId], force: true, all: false)
+    }
+
+    /// Launch: the leagues picked in Settings → Leagues, skipping any updated in the last 15 minutes.
+    func refreshOnLaunch() async {
+        guard !needsLeagueChoice else { return }  // the first-launch chooser fetches what's picked
+        let ids = launchLeagues
+        guard !ids.isEmpty else { return }
+        await queueRefresh(ids, force: false, all: false)
+    }
+
+    /// The league whose screens are open (its rounds or one of its rounds); nil on the home page.
+    var currentCompetitionId: String? {
+        for route in path.reversed() {
+            switch route {
+            case .competition(let id): return id
+            case .round(let id): return id.competitionId
+            default: continue
+            }
         }
-        let report = await refresher.refresh(
-            keys: keys, enabled: enabledLeagues, sourceOrder: sourceOrder, force: force)
-        if report.skipped {
+        return nil
+    }
+
+    /// ⌘R and the toolbar's Refresh: inside a league only that league, otherwise every followed league.
+    func refreshCurrent() async {
+        if let id = currentCompetitionId { await refreshLeague(id) } else { await refresh() }
+    }
+
+    /// Whether ⌘R / the toolbar's Refresh can start (or queue) a refresh right now.
+    var canRefreshCurrent: Bool {
+        guard hasYouTubeKey else { return false }
+        if let id = currentCompetitionId { return !isRefreshing(id) }
+        return !isRefreshingAll
+    }
+
+    /// The league's tile shows a spinner: a refresh that fetches it is running or waiting its turn.
+    func isRefreshing(_ competitionId: String) -> Bool { (pendingLeagueCounts[competitionId] ?? 0) > 0 }
+
+    /// A refresh started while another runs waits its turn.
+    private func queueRefresh(_ ids: Set<String>, force: Bool, all: Bool) async {
+        guard hasYouTubeKey else { return }
+        let due = refresher.dueLeagues(ids, keys: keys, sourceOrder: sourceOrder, force: force)
+        guard !due.isEmpty else {
             upToDateNotice = true
-        } else {
-            refreshErrors = report.errors
+            return
         }
+        upToDateNotice = false
+        activeRefreshes += 1
+        if all { isRefreshingAll = true }
+        for id in due { pendingLeagueCounts[id, default: 0] += 1 }
+        let previous = refreshChain
+        let task = Task { @MainActor in
+            await previous?.value
+            await self.runRefresh(ids, force: force)
+        }
+        refreshChain = task
+        await task.value
+        for id in due { pendingLeagueCounts[id, default: 1] -= 1 }
+        pendingLeagueCounts = pendingLeagueCounts.filter { $0.value > 0 }
+        if all { isRefreshingAll = false }
+        activeRefreshes -= 1
+    }
+
+    private func runRefresh(_ ids: Set<String>, force: Bool) async {
+        // Re-checked now: a refresh that ran while this one waited may have updated these leagues already.
+        let enabled = enabledIds
+        let due = refresher.dueLeagues(ids.intersection(enabled), keys: keys, sourceOrder: sourceOrder, force: force)
+        guard !due.isEmpty else { return }
+        isLoadingHighlights = true
+        defer { isLoadingHighlights = false }
+        let report = await refresher.refresh(
+            keys: keys, enabled: enabled, only: due, sourceOrder: sourceOrder, force: force)
+        if !report.skipped { refreshErrors = report.errors }
         lastRefresh = refresher.lastRefresh
         rebuild()
     }
@@ -219,24 +323,47 @@ final class AppModel {
         sourceOrder[competition.id] = order
         defaults.set(sourceOrder, forKey: Self.sourceOrderKey)
         rebuild()
-        if added, hasYouTubeKey { Task { await refresh(force: true) } }
+        if added, hasYouTubeKey { Task { await refreshLeague(competition.id) } }
     }
 
     // MARK: Leagues
 
     var needsLeagueChoice: Bool { enabledLeagues == nil }
 
-    func isEnabled(_ competitionId: String) -> Bool { enabledLeagues?.contains(competitionId) ?? true }
+    /// Followed, and not waiting on a missing Bzzoiro key.
+    func isEnabled(_ competitionId: String) -> Bool {
+        (enabledLeagues?.contains(competitionId) ?? true) && !needsMissingKey(competitionId)
+    }
+
+    /// Stores a key without refreshing (the caller refreshes, e.g. by choosing leagues).
+    func storeKey(_ kind: APIKeyKind, value: String) {
+        keyManager.save(kind, value: value)
+        reloadKeys()
+    }
+
+    /// The key prompt's Save (Settings / home page): stores the Bzzoiro key, turns the leagues on and fetches them.
+    func saveBzzoiroKey(_ value: String, enabling ids: Set<String>) async {
+        storeKey(.bzzoiro, value: value)
+        if !ids.isEmpty {
+            let current = enabledLeagues ?? []
+            enabledLeagues = current.union(ids)
+            defaults.set(Array(enabledLeagues!).sorted(), forKey: Self.leaguesDefaultsKey)
+        }
+        rebuild()
+        await queueRefresh(Set(bzzoiroLeagues.map(\.id)).filter(isEnabled), force: true, all: false)
+    }
 
     /// Home page competitions: only followed leagues.
     var visibleCompetitions: [CompetitionSummary] { library.competitions.filter { isEnabled($0.id) } }
 
     /// Turning a league off stops fetching it; turning one on fetches it straight away.
     func setLeagues(_ ids: Set<String>) {
-        let added = !ids.subtracting(enabledLeagues ?? []).isEmpty || enabledLeagues == nil
+        let added = enabledLeagues == nil ? ids : ids.subtracting(enabledLeagues ?? [])
         enabledLeagues = ids
         defaults.set(Array(ids).sorted(), forKey: Self.leaguesDefaultsKey)
-        if added, hasYouTubeKey { Task { await refresh(force: true) } }
+        rebuild()
+        let fetch = added.filter(isEnabled)
+        if !fetch.isEmpty, hasYouTubeKey { Task { await queueRefresh(fetch, force: true, all: false) } }
     }
 
     func setLeague(_ competitionId: String, enabled: Bool) {
@@ -397,5 +524,35 @@ final class AppModel {
 
     func channelName(_ video: Video) -> String {
         config.channels[video.channelKey]?.name ?? "YouTube"
+    }
+}
+
+// MARK: Launch leagues
+
+extension AppModel {
+    /// Followed leagues in home-page (priority) order.
+    var followedLeagues: [CompetitionConfig] { config.competitionsByPriority.filter { isEnabled($0.id) } }
+
+    /// Leagues checked on launch: the viewer's pick, or by default every followed league while there are at most
+    /// ten (above ten, the first ten in home-page order).
+    var launchLeagues: Set<String> {
+        let followed = followedLeagues.map(\.id)
+        if let choice = launchLeagueChoice {
+            return Set(choice).intersection(followed)
+        }
+        return Set(followed.prefix(Self.maxLaunchLeagues))
+    }
+
+    func setLaunchLeague(_ competitionId: String, _ on: Bool) {
+        var ids = launchLeagues
+        if on {
+            guard ids.count < Self.maxLaunchLeagues else { return }
+            ids.insert(competitionId)
+        } else {
+            ids.remove(competitionId)
+        }
+        let ordered = followedLeagues.map(\.id).filter(ids.contains)
+        launchLeagueChoice = ordered
+        defaults.set(ordered, forKey: Self.launchLeaguesKey)
     }
 }

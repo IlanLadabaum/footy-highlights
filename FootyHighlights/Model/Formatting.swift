@@ -32,6 +32,13 @@ enum Formatting {
         return "\(short) (\(build))"
     }
 
+    /// A tile's "Last updated": the time if today, the date if not.
+    static func lastUpdated(_ date: Date, now: Date = Date()) -> String {
+        Calendar.current.isDate(date, inSameDayAs: now)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
     static func relative(_ date: Date) -> String {
         date.formatted(.relative(presentation: .named))
     }
@@ -45,6 +52,12 @@ enum Formatting {
         }
     }
 
+    /// "A", "A and B", "A, B and C".
+    static func list(_ items: [String]) -> String {
+        guard items.count > 1 else { return items.first ?? "" }
+        return items.dropLast().joined(separator: ", ") + " and " + items.last!
+    }
+
     static func youTubeURL(_ video: Video) -> URL {
         URL(string: "https://www.youtube.com/watch?v=\(video.id)")!
     }
@@ -53,4 +66,5 @@ enum Formatting {
     static let youTubeKeyURL = URL(string: "https://console.cloud.google.com/apis/credentials")!
     static let youTubeAPIURL = URL(string: "https://console.cloud.google.com/apis/library/youtube.googleapis.com")!
     static let footballDataKeyURL = URL(string: "https://www.football-data.org/client/register")!
+    static let bzzoiroKeyURL = URL(string: "https://sports.bzzoiro.com/register/")!
 }

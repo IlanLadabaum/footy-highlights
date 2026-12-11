@@ -4,12 +4,14 @@ import Security
 public enum APIKeyKind: String, CaseIterable, Sendable {
     case youTube = "youtube"
     case footballData = "football-data"
+    case bzzoiro = "bzzoiro"
 
     /// Variable name in `.env`.
     public var envName: String {
         switch self {
         case .youTube: "YOUTUBE_API_KEY"
         case .footballData: "FOOTBALL_DATA_API_KEY"
+        case .bzzoiro: "BZZOIRO_API_KEY"
         }
     }
 }
@@ -17,10 +19,23 @@ public enum APIKeyKind: String, CaseIterable, Sendable {
 public struct APIKeys: Sendable, Equatable {
     public var youTube: String?
     public var footballData: String?
+    /// Bzzoiro Sports Data: fixtures and tables for leagues football-data's free tier lacks (NWSL, WSL).
+    public var bzzoiro: String?
 
-    public init(youTube: String?, footballData: String?) {
+    public init(youTube: String?, footballData: String?, bzzoiro: String? = nil) {
         self.youTube = youTube
         self.footballData = footballData
+        self.bzzoiro = bzzoiro
+    }
+
+    public func value(_ kind: APIKeyKind) -> String? {
+        let value: String?
+        switch kind {
+        case .youTube: value = youTube
+        case .footballData: value = footballData
+        case .bzzoiro: value = bzzoiro
+        }
+        return (value ?? "").isEmpty ? nil : value
     }
 }
 
@@ -162,6 +177,8 @@ public enum EnvFile {
 
     public static func keys(from url: URL) -> APIKeys {
         let values = load(url)
-        return APIKeys(youTube: values[APIKeyKind.youTube.envName], footballData: values[APIKeyKind.footballData.envName])
+        return APIKeys(
+            youTube: values[APIKeyKind.youTube.envName], footballData: values[APIKeyKind.footballData.envName],
+            bzzoiro: values[APIKeyKind.bzzoiro.envName])
     }
 }

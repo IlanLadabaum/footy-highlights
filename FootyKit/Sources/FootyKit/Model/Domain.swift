@@ -185,6 +185,12 @@ public enum Season {
     public static func scanCutoff(forSeason season: Int) -> Date {
         Calendar.utc.date(from: DateComponents(year: season, month: 8, day: 1))!
     }
+
+    /// Scan start for a competition whose season is one calendar year (NWSL): 1 January of `date`'s year (UTC).
+    public static func calendarYearCutoff(containing date: Date) -> Date {
+        let year = Calendar.utc.component(.year, from: date)
+        return Calendar.utc.date(from: DateComponents(year: year, month: 1, day: 1))!
+    }
 }
 
 extension Calendar {

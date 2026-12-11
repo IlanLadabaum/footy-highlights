@@ -34,7 +34,7 @@ You need Xcode 16 or later. Clone the repo, open `FootyHighlights.xcodeproj` and
 
 ## Competitions
 
-**Premier League**, **UEFA Champions League**, La Liga, Bundesliga, Serie A, Ligue 1, the Carabao Cup and the UEFA Nations League. Choose which ones you follow on first launch (and later under Settings → Leagues). Highlights come from US broadcasters' YouTube channels (NBC Sports, CBS Sports Golazo, beIN SPORTS USA, USA Sports, ESPN FC, FOX Sports and, for La Liga gaps, ESPN Deportes in Spanish), so **videos are currently only playable in the US**. Support for other regions is planned.
+**Premier League**, **UEFA Champions League**, La Liga, Bundesliga, Serie A, Ligue 1, the Carabao Cup, the UEFA Nations League, the EFL Championship, the NWSL and the Women's Super League. Choose which ones you follow on first launch (and later under Settings → Leagues). Highlights come from US broadcasters' YouTube channels (NBC Sports, CBS Sports Golazo, beIN SPORTS USA, USA Sports, ESPN FC, FOX Sports, the NWSL's and the WSL's own channels and, for La Liga gaps, ESPN Deportes in Spanish), so **videos are currently only playable in the US**. Support for other regions is planned.
 
 ## Setting up your YouTube API key
 
@@ -91,6 +91,16 @@ Footy Highlights uses [football-data.org](https://www.football-data.org) to matc
 3. Paste it into **Settings → API Keys → football-data.org key** (or, for Debug builds, add `FOOTBALL_DATA_API_KEY=your-token-here` to `.env`).
 
 The free tier allows 10 requests per minute, far more than the app needs. Each user needs their own token; tokens aren't shared or bundled with the app.
+
+### Bzzoiro key (optional, for the NWSL and the Women's Super League)
+
+The NWSL and the Women's Super League aren't on football-data.org's free tier, so their fixtures, round numbers and tables come from [Bzzoiro Sports Data](https://sports.bzzoiro.com). **These two leagues stay off until a Bzzoiro key is saved**; turning one on asks for it.
+
+1. Register at [sports.bzzoiro.com/register](https://sports.bzzoiro.com/register/) (free, no card).
+2. Copy your API token from your account.
+3. Paste it into **Settings → API Keys → Bzzoiro Sports Data key**, or into the prompt that appears when you turn on either league (for Debug builds, you can instead add `BZZOIRO_API_KEY=your-token-here` to `.env`).
+
+The free tier allows 7,500 requests a day; the app uses a handful per refresh. Each user needs their own token.
 
 ### YouTube quota
 

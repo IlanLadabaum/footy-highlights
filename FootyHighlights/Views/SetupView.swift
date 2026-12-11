@@ -6,6 +6,7 @@ struct SetupView: View {
     @Environment(AppModel.self) private var model
     @State private var youTubeKey = ""
     @State private var footballDataKey = ""
+    @State private var bzzoiroKey = ""
     @State private var saving = false
 
     var body: some View {
@@ -38,6 +39,19 @@ struct SetupView: View {
                 }
                 .padding(8)
             }
+            GroupBox {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Bzzoiro Sports Data key (optional)").font(.headline)
+                    Text(BzzoiroKeyText.usedFor(model.bzzoiroLeagueNames))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    SecureField("Paste your Bzzoiro token", text: $bzzoiroKey)
+                        .textFieldStyle(.roundedBorder)
+                    Link("Register for a free key", destination: Formatting.bzzoiroKeyURL).font(.callout)
+                }
+                .padding(8)
+            }
             HStack {
                 Spacer()
                 Button("Continue") { save() }
@@ -56,6 +70,9 @@ struct SetupView: View {
         Task {
             if !footballDataKey.trimmingCharacters(in: .whitespaces).isEmpty {
                 _ = KeyManager().save(.footballData, value: footballDataKey)
+            }
+            if !bzzoiroKey.trimmingCharacters(in: .whitespaces).isEmpty {
+                _ = KeyManager().save(.bzzoiro, value: bzzoiroKey)
             }
             await model.saveKey(.youTube, value: youTubeKey)
             saving = false

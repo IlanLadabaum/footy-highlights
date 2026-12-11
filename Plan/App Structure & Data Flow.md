@@ -26,6 +26,49 @@
 - [DECIDED] YouTube data is cached and refreshed within 30 days (ToS DP III.E.4.c), which happens automatically through normal use.
 - [DECIDED] [BUILT 2026-10-21] **"Loading highlights…" banner whenever a refresh runs** (on launch and on manual Refresh) *(user, 2026-10-21)*. Non-blocking: the cached list stays usable underneath; it disappears when the refresh finishes. **No progress steps**, just the one message. Previously the only sign was a small toolbar spinner.
 
+### Per-league refresh (requested 2026-12-10, built 2026-12-10)
+
+*User request 2026-12-10: refreshing is slow. Keep the global Refresh button, but give each league tile its own refresh button that fetches only that league, show "Last updated: <time if today, date if not>" in the bottom-left of each tile, and make the Refresh button on a league's own page refresh only that league. Open: what to do on launch.*
+
+- [DECIDED] [BUILT 2026-12-10] **Per-league refresh button on each home tile**; the global Refresh stays in the toolbar. *(user, 2026-12-10)*
+- [DECIDED] [BUILT 2026-12-10] **"Last updated" in each tile's bottom-left**: the time if today, the date if not. It's the last time the league was checked, even if nothing new turned up. *(user, 2026-12-10)*
+- [DECIDED] [BUILT 2026-12-10] **Inside a league** (its rounds and round screens) the toolbar Refresh (and ⌘R, "Refresh This League") refreshes only that league. *(user, 2026-12-10)*
+- [DECIDED] [BUILT 2026-12-10] **Leagues are linked by channel in the backend; buttons stay per league.** *(user, 2026-12-10)* A league refresh scans its channels, which also stores new videos for the other leagues on those channels ("pre-loading"), but fetches fixtures/table only for the requested league. A league shows as updated only when **both** its videos and its fixtures/table were updated, so a later press on a pre-loaded league only needs its fixtures (quick). Leagues without fixture data count as updated when their videos are.
+- [DECIDED] [BUILT 2026-12-10] **Pressing a league's button skips the 15-minute rule.** *(user, 2026-12-10)* Its fixtures are still fetched only when due (daily, or a match that should be over isn't final yet), now without the 15-minute wait.
+- [DECIDED] [BUILT 2026-12-10] **A refresh started while another is running waits its turn.** *(user, 2026-12-10)*
+- [DECIDED] [BUILT 2026-12-10] **A league refresh shows both loading signs**: the tile's spinner and the "Loading highlights…" banner. *(user, 2026-12-10)*
+- [DECIDED] **YouTube and football-data are fetched at the same time**, not one after the other. *(user, 2026-12-10)* [BUILT 2026-12-10]
+- [DECIDED] [BUILT 2026-12-10] **"Check for updates on launch" setting** *(user, 2026-12-10)* in Settings → Leagues: pick up to ten leagues to refresh on launch. Default: every followed league while there are at most ten; above ten, the first ten in home-page order (agent's choice, DEVIATIONS D104). Launch skips a league updated in the last 15 minutes. The toolbar's Refresh on the home page still covers every followed league.
+- **Measured 2026-12-10** (footy-cli `--only`, cold): Serie A alone 8 s (~45 YouTube units, 2 football-data requests), versus 76 s for every league. That scan also left the Carabao Cup updated (same channel, no fixture source); the Championship and Champions League, pre-loaded by it, then took 1.3 s and 0.4 s.
+
+**Agent's notes on the design (2026-12-10):**
+- **Cost is per YouTube channel, not per league.** CBS Sports Golazo feeds the Champions League, Serie A, Carabao Cup and Championship; ESPN FC + ESPN Deportes feed La Liga. Refreshing "just Serie A" still scans CBS, which also brings in new UCL / Carabao / Championship videos. Proposal: a league refresh fetches its channels and its football-data competition, and every league whose data was fully refreshed by that (all its channels + its fixtures) gets its "Last updated" moved too. Otherwise the shared leagues would show an older time than their data really has.
+- **Per-league refresh saves little YouTube quota.** An incremental channel scan is ~1 unit (one page of 50 uploads); a full refresh of every league is ~10–20 units on a normal day out of 10,000. The real savings are **time** and **football-data requests**.
+- **Likely causes of the slowness (to confirm by timing the app before building):**
+  1. football-data's 10 requests/minute: once a day every league with fixture data needs its season fixtures plus its current standings, i.e. 7 + 6 = **13 requests, so the throttle has to wait out a full minute** partway through. Adding the Championship pushed this further over.
+  2. Every ~25 days each channel is rescanned back to 1 August (the 30-day data rule). [DECIDED] [BUILT 2026-12-10] *(user, 2026-12-10)* Cheaper way to meet the same rule: re-check only the stored highlight videos by ID (`videos.list`, 50 per request; also spots deleted or private videos) instead of re-reading the whole channel. For ESPN FC that's ~2–3 requests instead of dozens of pages. As built: each refresh looks up the stored highlights not seen for 20+ days (plus any without a length) by ID, which spreads the work over days; deleted, private or retitled-away videos are dropped. Full channel scans now happen only the first time, at the season rollover, or when that channel's title rules in `competitions.json` change (so a new league on an existing channel still gets its older videos). On busy channels (ESPN FC, ESPN Deportes, CBS) that's dozens of sequential pages, so that day's refresh takes much longer.
+  3. All requests run one after another: YouTube waits for football-data to finish first.
+  - Measured 2026-12-10 (footy-cli, cold full refresh of every league): **139 s, 13 football-data requests, ~373 YouTube units**. With YouTube and football-data fetched at the same time: **63 s**, nearly all of it the football-data one-minute wait. A normal-day app refresh is incremental and much cheaper on YouTube, but still hits the 13-request football-data wait once a day.
+  - Technical fixes that need no design decision: run YouTube and football-data at the same time; fetch the standings (used only for point deductions) less often or after the fixtures of all leagues; spread the 25-day rescans so channels don't all fall due on the same day. These would speed up the global refresh too, with or without per-league buttons.
+- **The 15-minute rule** becomes per league: a league refreshed 2 minutes ago is skipped by the global refresh. [OPEN] Should a press of a league's own button always fetch (ignoring the 15 minutes)? Proposal: yes, a deliberate press always fetches (still throttled for football-data).
+- **Two refreshes at once:** a league refresh while the global one is running (or two leagues pressed quickly) should queue behind it rather than run in parallel, because football-data requests must go through one throttle. Proposal: a league's button shows a spinner while it is running or queued; the global button is disabled while anything runs.
+- **The "Loading highlights…" banner** [DECIDED 2026-10-21] was for the global refresh. [OPEN] For a single league, just the tile's spinner (proposal) or the banner too?
+- **"Last updated" isn't a spoiler** (it says nothing about results), so it can show on every tile.
+
+**Launch setting: open details (2026-12-10).**
+- The table you see is **built from the fixture results**, so it updates with every fixtures fetch. The separate "current standings" request is used **only to spot point deductions**. Fetching it less often (e.g. weekly) would never make the table stale; it would only delay a new deduction. [DECIDED] [BUILT 2026-12-10] **Check deductions weekly** *(user, 2026-12-10: deductions are rare)*. Each league is 1 request on most days, so up to ~10 fixture-data leagues fit within one minute.
+- Ten leagues on launch: leagues without fixture data (Carabao Cup, Nations League, NWSL, WSL) cost no football-data requests at all; each fixture-data league costs 1–2 a day. Today's 7 fixture-data leagues need 13 on the first launch of the day, so one wait; later launches need fewer. If leagues refresh one at a time in home-page order, each tile updates as soon as its league is done, so the wait only affects the last tiles.
+- [DECIDED] [BUILT 2026-12-10] Launch still skips a league refreshed less than 15 minutes ago.
+
+**Earlier launch options (before the user's setting idea).** Options:
+- (a) Refresh every followed league, as now (when older than 15 minutes). Simple and always current, but it's the slow path this request is about.
+- (b) Nothing on launch; the user presses Refresh. Instant, but stale data and easy to forget; new highlights would not just appear.
+- (c) **Smart launch refresh (agent's recommendation):** on launch, refresh only the leagues that are likely to have something new, one league at a time in home-page order so the top tiles update first:
+  - a league with fixture data: if any of its matches has kicked off since its last update (+ ~2.5 h for the highlight to be posted), or its data is over a day old;
+  - a league without fixture data (Carabao Cup, Nations League, NWSL, WSL): if its last update is over ~6 h old.
+  Most launches would then fetch 0–3 leagues instead of all of them; the global button still forces everything.
+- (d) A setting choosing between (a), (b) and (c). More to build and explain; probably not needed.
+
 ### Effect on UI organisation
 
 - With caching and the season endpoint, **the rate limit doesn't constrain the organisation choice**. Both "all leagues at once" and "one league at a time" cost the same ~7 requests per refresh. The choice below is a UX decision.
@@ -117,6 +160,12 @@
     - "Couldn't reach YouTube / football-data", in which case the key is saved and checked again on the next refresh
   - A rejected key isn't saved. The setup screen won't continue until the YouTube key passes (or the check couldn't run because of the network).
   - Later refresh errors keep using the same plain-language messages, including `accessNotConfigured`, which currently shows as a raw "request failed (403, …)".
+
+## First-launch setup flow (requested 2026-12-10, not scheduled)
+
+- [PROPOSED] **One guided setup flow on first launch** *(user idea, 2026-12-10; not for now)*: a screen for the API keys, then the league selector, then a loading screen while the first refresh runs.
+  - What exists today: a welcome screen that takes the YouTube key (required) and the football-data key (optional), and, separately, the league picker shown on first launch (`needsLeagueChoice`). There's no loading screen: the home page opens with the "Loading highlights…" banner.
+  - [OPEN] To decide when it's planned: step order and back/next navigation; whether the [DECIDED] key validation is built into the key step; whether a Bzzoiro key (if adopted) is a third optional field; whether the "check for updates on launch" choice is a step; what the loading screen shows (no progress steps, per the banner decision?).
 
 ## Optional features when not configured
 

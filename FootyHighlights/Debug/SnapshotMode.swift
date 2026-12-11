@@ -32,7 +32,8 @@
             let library = model.library
             var screens: [(String, AnyView)] = [
                 ("1-competitions", AnyView(NavigationStack { CompetitionsView() })),
-                ("9-settings-keys", AnyView(KeysSettings().frame(width: 560, height: 520))),
+                ("9-settings-keys", AnyView(KeysSettings().frame(width: 560, height: 760))),
+                ("9-bzzoiro-key-prompt", AnyView(BzzoiroKeyPrompt(leagueIds: ["NWSL", "WSL"]))),
                 ("9-settings-advanced", AnyView(AdvancedSettings().frame(width: 560, height: 420))),
                 ("9-settings-leagues", AnyView(LeagueSettings().frame(width: 560, height: 900))),
                 ("9-setup", AnyView(SetupView())),

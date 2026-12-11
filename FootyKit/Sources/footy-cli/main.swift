@@ -2,18 +2,21 @@ import FootyKit
 import Foundation
 
 // Live-data check for the data layer. Prints counts only, never original titles or scores.
-// Usage: swift run footy-cli [path/to/.env]
+// Usage: swift run footy-cli [path/to/.env] [--only ID[,ID…]]
+//   --only: refresh just those leagues (as a league's own button does), then show which leagues count as updated.
 
 @MainActor
 func run() async {
-    let envPath = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("--") } ?? findEnv()
+    let (envArgument, only) = parseArguments(Array(CommandLine.arguments.dropFirst()))
+    let envPath = envArgument ?? findEnv()
     guard let envPath else {
         print("No .env found. Pass its path as the first argument.")
         exit(1)
     }
     let keys = EnvFile.keys(from: URL(fileURLWithPath: envPath))
     print(
-        "Keys: YouTube \(keys.youTube == nil ? "missing" : "present"), football-data \(keys.footballData == nil ? "missing" : "present")"
+        "Keys: YouTube \(presence(keys.youTube)), football-data \(presence(keys.footballData)), "
+            + "Bzzoiro \(presence(keys.bzzoiro))"
     )
 
     let config = AppConfig.bundled()
@@ -25,14 +28,20 @@ func run() async {
         exit(1)
     }
     let started = Date()
-    let report = await Refresher(config: config, store: store).refresh(keys: keys, force: true)
+    let refresher = Refresher(config: config, store: store)
+    let report = await refresher.refresh(keys: keys, only: only, force: true)
     print(
         String(
             format:
-                "Refresh: %.0fs, %d highlight videos, %d competitions' fixtures, ~%d YouTube units, %d football-data requests",
+                "Refresh: %.0fs, %d highlight videos, %d competitions' fixtures, ~%d YouTube units, "
+                + "%d football-data requests, %d Bzzoiro requests",
             Date().timeIntervalSince(started), report.newVideos, report.fixtureCompetitionsUpdated,
-            report.youTubeUnits, report.footballDataRequests))
+            report.youTubeUnits, report.footballDataRequests, report.bzzoiroRequests))
     for error in report.errors { print("  ! \(error)") }
+    if let only {
+        await reportLeagueRefresh(only: only, refresher: refresher, store: store, config: config, keys: keys)
+        return
+    }
 
     let library = LibraryBuilder(config: config).build(
         fixtures: store.fixtures(), videos: store.videos(), flags: store.flags())
@@ -124,6 +133,43 @@ func findEnv() -> String? {
         dir.deleteLastPathComponent()
     }
     return nil
+}
+
+func presence(_ key: String?) -> String { key == nil ? "missing" : "present" }
+
+/// `[path/to/.env] [--only ID,ID]` → the .env path (if given) and the leagues to refresh (nil = all).
+func parseArguments(_ args: [String]) -> (envPath: String?, only: Set<String>?) {
+    let onlyIndex = args.firstIndex(of: "--only")
+    let only = onlyIndex.flatMap {
+        args.indices.contains($0 + 1) ? Set(args[$0 + 1].split(separator: ",").map(String.init)) : nil
+    }
+    let positional = args.enumerated().filter { !$0.element.hasPrefix("--") && $0.offset != (onlyIndex ?? -2) + 1 }
+    return (positional.first?.element, only)
+}
+
+/// `--only`: which leagues the refresh left updated, then how long each pre-loaded league takes on its own.
+@MainActor
+func reportLeagueRefresh(
+    only: Set<String>, refresher: Refresher, store: Store, config: AppConfig, keys: APIKeys
+) async {
+    let updated = config.competitionsByPriority.filter { refresher.lastUpdated($0.id, keys: keys) != nil }
+    print("Updated leagues: \(updated.map(\.id).joined(separator: ", "))")
+    // Pre-loaded leagues (same channels) then only need their fixtures.
+    let others = Set(config.competitions.map(\.id)).subtracting(only).filter { id in
+        refresher.lastUpdated(id, keys: keys) == nil
+            && store.videos().contains { video in
+                config.competition(id: id)?.sources.contains { $0.channel == video.channelKey } ?? false
+            }
+    }
+    for id in others.sorted() {
+        let start = Date()
+        let second = await refresher.refresh(keys: keys, only: [id], force: true)
+        print(
+            String(
+                format: "Then %@: %.1fs, ~%d YouTube units, %d football-data, %d Bzzoiro requests", id,
+                Date().timeIntervalSince(start), second.youTubeUnits, second.footballDataRequests,
+                second.bzzoiroRequests))
+    }
 }
 
 await run()

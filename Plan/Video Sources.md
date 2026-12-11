@@ -80,17 +80,45 @@ Decided additions, not yet scheduled in the Build Plan. Each still needs its sou
 
 | League | Decided | Known US source | Fixture data (football-data free tier) |
 |---|---|---|---|
-| NWSL, WSL | 2026-10-12 | Not researched (see below) | Neither covered |
+| **NWSL, WSL** | 2026-10-12 | Official league channels (see below) | Neither covered |
 | **EFL Championship, League One, League Two** | 2026-11-01 *(user)* | CBS Sports Golazo (same title format as UCL) | Championship yes (`ELC`); League One/Two no (no-key behaviour, like the Carabao Cup) |
 | **Turkish Süper Lig** | 2026-11-01 *(user)* | beIN SPORTS USA (normal + extended, so the extended/normal toggle applies); ESPN FC (teaser titles) | No (no-key behaviour) |
 
-- [OPEN] For the EFL and Süper Lig: confirm coverage (every match?), title formats, spoilers in titles and embeddability, as was done for the v1 leagues.
+- [DECIDED] **Championship added 2026-12-05** *(user)*: CBS Sports Golazo extended highlights (label `EFL Championship`), fixtures from football-data `ELC`, table with promotion / play-off / relegation zones. Coverage check that day: CBS had posted highlights for about half the finished matches (101 of ~217), all matched to a fixture; the rest show as "no highlights".
+- [OPEN] For League One/Two and the Süper Lig: confirm coverage (every match?), title formats, spoilers in titles and embeddability, as was done for the v1 leagues.
 
 ### Women's leagues (requested 2026-10-12)
 
 - [DECIDED] **Add support for the NWSL and the WSL** (Barclays Women's Super League). *(user, 2026-10-12)* Timing: after v1 (not yet scheduled in the Build Plan).
-- [OPEN] **Highlight sources (US):** not researched yet. To check: the NWSL's own channel and its US broadcasters' channels; the WSL's official channel and its US rights holder. For each: coverage, title format, spoilers in titles, embeddability.
-- [OPEN] **Fixture data:** football-data.org's free tier doesn't list either league (its free list is BL1, BSA, CL, CLI, DED, EC, ELC, FL1, PD, PL, PPL, SA, WC). Unless another free source turns up, both would use the no-key behaviour (date-based rounds, teams parsed from titles, no table, no "no highlights" rows), like the Carabao Cup.
+- [BUILT 2026-12-10, user asked to add them; agent choices in DEVIATIONS D91–D95, awaiting review] Researched 2026-12-10:
+  - **NWSL:** the NWSL's own channel (`UCL4xu08EDu0ZFZsBJUB0chw`, @nwslsoccer). "FULL HIGHLIGHTS | Home vs. Away", no results in titles, ~9–10 min, embeddable, US-playable, ~245 highlights in the 2026 season (every match). ESPN FC also posts a few NWSL highlights ("… | NWSL Highlights | ESPN FC"), not used.
+  - **WSL:** the official Barclays WSL channel (`UCnQpt1UxLq00NFULxTDHMww`). Every match (~8–10 min, embeddable, US-playable), titled "teaser | Home v Away | Barclays WSL 26/27". **The teaser usually gives the result away**, so the channel is spoiler-prone (shown by YouTube at the start and on hover). Its full-match uploads are US-blocked. ESPN FC and CBS post no WSL highlights.
+  - [OPEN] **WSL spoiler risk:** keep WSL with the "may show score" warning (as built), or drop it until a clean source turns up?
+- [OPEN] **Fixture data:** football-data.org's free tier doesn't list either league (its free list is BL1, BSA, CL, CLI, DED, EC, ELC, FL1, PD, PL, PPL, SA, WC), so both use the no-key behaviour (date-based rounds, teams parsed from titles, no table, no "no highlights" rows), like the Carabao Cup. Research into other free providers started 2026-12-10 (user).
+  - Findings 2026-12-10 (agent web research, not yet tested with a key):
+    - **Bzzoiro Sports Data** (sports.bzzoiro.com): the only free source found covering **both NWSL and WSL** (current seasons). It returns rounds, results, standings and team IDs: about 1–2 requests for a competition's events plus 1 for its table. Free token, no card. Terms allow showing the data in your own app but forbid sharing one token, so each user would bring their own key, like football-data.
+      - Caveats: a small, young provider; daily quota not published; data "compiled from public sources", with unclear origin; distributing an app isn't explicitly covered by the terms (could email them to confirm).
+      - It also lists League One/Two, Süper Lig, EFL Cup, FA Cup, Coppa Italia and the Nations League.
+    - **OpenLigaDB** (no key, ODbL licence, community-entered): Europa League, Conference League, Nations League League A, with tables.
+    - Rejected or unverified: GOAL API (free tier unclear), SoccersAPI (terms bar public use), OpenFootApi (scrapes ESPN/FotMob), paid APIs; no official NWSL/FA data API exists.
+  - Tested 2026-12-10 (live requests, counts only):
+    - **OpenLigaDB has neither NWSL nor WSL.** Europa League and Conference League 2026-27: every round, every past match has a result, 36-row tables. Nations League: League A only (16 teams + quarter-finals). Results arrived ~17 h after the final whistle (next day). **Team names are German** ("Deutschland", "AC Mailand", "Benfica Lissabon"), so every team would need an alias.
+    - **Bzzoiro needs a token for every data request** (only the API schema is public, and it gives no quota). Testing needs the developer to register (free) and put the token in `.env`.
+  - [DECIDED] [BUILT 2026-12-10] **German → English name table for OpenLigaDB** *(user, 2026-12-10)*: `FootyKit/Sources/FootyKit/Resources/german-english.json` (exact "German": "English" pairs, editable by hand; seeded with every European nation and the clubs and round names OpenLigaDB uses for the UEFA competitions), plus rules for "N. Spieltag" → "Matchday N", "Gruppe X" → "Group X" and "… Hinspiele / Rückspiele" → "… · 1st / 2nd leg". A name not in the table is shown in German. Not wired in yet: OpenLigaDB isn't used by the app until it's decided which competitions it serves.
+  - [OPEN] Use OpenLigaDB for the Nations League (League A only) and, if they're ever added, the Europa / Conference League?
+  - **Bzzoiro tested with the developer's token, 2026-12-10** (counts only):
+    - **Quota: 7,500 requests/day** (from the `RateLimit-Policy` header). Each league's season is 1–2 requests (max 200 matches per page) plus 1 for the table, so even refreshing often uses a tiny share.
+    - **WSL** (league 115, season 2414): all 182 matches of 2026-27, **matchdays 1–26 with 7 matches each**, every finished match with a score, 14-row table. Its table matched points from the results for 13 of 14 teams; the odd one looks like a points deduction, which the table already includes.
+    - **NWSL** (league 72, season 1540): all 247 matches of 2026 (240 regular season + playoffs), every one with a score, 16-row table that matched the results for every team. **But no matchday numbers**: all 240 regular-season matches are "round 1"; only the playoffs are named (Quarterfinals, Semifinals, Final).
+    - **Freshness:** of the 124 matches (all leagues) that kicked off 2.5+ hours ago in the last two days, 114 were finished and the other 10 postponed/cancelled/unresolved, so results appear within a couple of hours.
+    - Team names differ a little from the highlight titles ("NJ/NY Gotham FC", "Tottenham FC", "Birmingham City W.F.C."), so a few aliases would be needed.
+    - Also covers other women's leagues (Liga F, Frauen-Bundesliga, Première Ligue, Women's Champions League…), not requested.
+  - [DECIDED] **NWSL rounds stay calendar-based** *(user, 2026-12-10)*: weekend (Fri–Mon) / midweek (Tue–Thu) windows, now filled from Bzzoiro's fixtures, so they gain "no highlights" rows and a pre-round table. Playoff rounds use their names.
+  - [DECIDED] [BUILT 2026-12-10] **Bzzoiro is an optional third key** *(user, 2026-12-10)* for the NWSL and the WSL (league IDs in `competitions.json`: `bzzoiroLeagueId`).
+    - The setup screen and Settings → API Keys have a Bzzoiro field that says which leagues it's used for, with a "Register for a free key" link like the other keys.
+    - **Without the key those leagues are off.** Turning one on (home-page picker, Settings → Leagues, first-launch chooser) asks for the key; Cancel leaves it off. Removing the key turns them off again.
+    - Same refresh rules as football-data: one season download per league (1 season lookup + 1–2 pages), daily or sooner around match days; current table weekly, for point deductions.
+    - Live check 2026-12-10: NWSL 248 matches, 242 of 243 highlights matched; WSL 77 matches, all 69 highlights matched (the 8 "no highlights" rows are early-season videos whose titles the app can't read, see DEVIATIONS D92).
 
 ## Bonus competitions (held for later)
 

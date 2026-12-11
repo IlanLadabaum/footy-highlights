@@ -13,8 +13,8 @@ struct RoundsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let competition {
-                    if !competition.usesFixtureData, competition.config.footballDataCode != nil {
-                        NoFixtureDataNote()
+                    if !competition.usesFixtureData, competition.config.fixtureKey != nil {
+                        NoFixtureDataNote(keyName: model.fixtureKeyName(competition.config))
                     }
                     if competition.rounds.isEmpty {
                         Text(model.isRefreshing ? "Looking for highlights…" : "No highlights yet this season.")
@@ -97,10 +97,12 @@ struct RoundPanel: View {
 
 /// Shown where fixture data would add round numbers, "no highlights" rows and tables.
 struct NoFixtureDataNote: View {
+    var keyName = "a football-data.org key"
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "info.circle")
-            Text("Add a football-data.org key in Settings to see round numbers, matches without highlights and league tables.")
+            Text("Add \(keyName) in Settings to see round numbers, matches without highlights and league tables.")
             Spacer()
             #if os(macOS)
                 SettingsLink { Text("Open Settings") }

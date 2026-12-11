@@ -6,6 +6,13 @@ public struct YouTubeUpload: Hashable, Sendable {
     public var publishedAt: Date
 }
 
+/// What a lookup by video ID returns: enough to re-check a stored highlight.
+public struct YouTubeVideoDetails: Hashable, Sendable {
+    public var title: String
+    public var publishedAt: Date?
+    public var durationSeconds: Int?
+}
+
 public enum YouTubeError: Error, LocalizedError, Equatable {
     case invalidKey
     case quotaExceeded
@@ -59,15 +66,19 @@ public struct YouTubeClient: Sendable {
         return uploads
     }
 
-    /// Durations in seconds, looked up 50 IDs at a time (1 unit per call).
-    public func durations(videoIds: [String]) async throws -> [String: Int] {
-        var result: [String: Int] = [:]
+    /// Title, publish date and length by video ID, 50 per call (1 unit each). Deleted or private videos are
+    /// simply missing from the result.
+    public func videoDetails(videoIds: [String]) async throws -> [String: YouTubeVideoDetails] {
+        var result: [String: YouTubeVideoDetails] = [:]
         for start in stride(from: 0, to: videoIds.count, by: 50) {
             let chunk = videoIds[start..<min(start + 50, videoIds.count)]
-            let page: VideosPage = try await get(
-                "videos", query: ["part": "contentDetails", "id": chunk.joined(separator: ","), "maxResults": "50"])
+            let page: VideoDetailsPage = try await get(
+                "videos",
+                query: ["part": "snippet,contentDetails", "id": chunk.joined(separator: ","), "maxResults": "50"])
             for item in page.items {
-                if let seconds = Self.parseISODuration(item.contentDetails.duration) { result[item.id] = seconds }
+                result[item.id] = YouTubeVideoDetails(
+                    title: item.snippet.title, publishedAt: item.snippet.publishedAt,
+                    durationSeconds: Self.parseISODuration(item.contentDetails.duration))
             }
         }
         return result
@@ -142,10 +153,15 @@ private struct PlaylistPage: Decodable {
     var nextPageToken: String?
 }
 
-private struct VideosPage: Decodable {
+private struct VideoDetailsPage: Decodable {
     struct Item: Decodable {
+        struct Snippet: Decodable {
+            var title: String
+            var publishedAt: Date?
+        }
         struct ContentDetails: Decodable { var duration: String }
         var id: String
+        var snippet: Snippet
         var contentDetails: ContentDetails
     }
     var items: [Item]

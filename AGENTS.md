@@ -35,9 +35,11 @@ Build agents: the approved v1 milestones are in [`Plan/Build Plan.md`](Plan/Buil
 ├── FootyKit/                  # Swift package: data layer + footy-cli + unit tests
 ├── scripts/build-app.sh       # Release build (basis for the DMG); --install copies to /Applications
 ├── scripts/release.sh         # DMG + Sparkle appcast; --publish creates the GitHub Release
+├── scripts/render-icon.swift  # Renders design/AppIcon.svg into the app icon sizes
+├── design/AppIcon.svg         # App icon source (drawn in code)
 ├── DEVIATIONS.md              # Agent decisions/deviations awaiting the developer's review
 ├── LICENSE                    # MIT
-├── .env                       # Secrets (git-ignored) — YOUTUBE_API_KEY, FOOTBALL_DATA_API_KEY
+├── .env                       # Secrets (git-ignored) — YOUTUBE_API_KEY, FOOTBALL_DATA_API_KEY, BZZOIRO_API_KEY
 ├── .env.example               # Template for .env (committed)
 └── legacy/                    # Archived old implementation — reference only
     └── env_and_builds/        # Old virtualenv + py2app builds (git-ignored, contains old hardcoded key)
@@ -69,9 +71,11 @@ While testing against live data you will see real scores and results. **Never pu
 
 - **Publish a release:** `scripts/release.sh` builds the app, the DMG and the Sparkle `appcast.xml` into `build/dist/` (nothing uploaded); `--publish` also creates the GitHub Release `v<version>` (outward-facing: only when the developer asks). Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` first. Updates use Sparkle (feed: `appcast.xml` on the latest GitHub Release); its EdDSA private key lives in the developer's login Keychain, and only the public key (`SPARKLE_PUBLIC_ED_KEY` in `project.yml`) is in the repo.
 
+- **App icon:** the source is `design/AppIcon.svg`. After editing it, run `swift scripts/render-icon.swift` to regenerate every size in `FootyHighlights/Resources/Assets.xcassets/AppIcon.appiconset`.
+
 - **Test the data layer (fast):** `swift test --package-path FootyKit`
 
-- **Live-data check:** `swift run --package-path FootyKit footy-cli` (reads `.env`; prints counts only, never titles or scores).
+- **Live-data check:** `swift run --package-path FootyKit footy-cli` (reads `.env`; prints counts only, never titles or scores). `--only SERIEA` (comma-separated IDs) refreshes just those leagues, as a tile's button does, and times the pre-loaded leagues after.
 
 - **Debug tools (Debug builds only):** `"build/DerivedData/Build/Products/Debug/Footy Highlights.app/Contents/MacOS/Footy Highlights" --snapshot <dir> --seed FootyKit/Tests/FootyKitTests/Fixtures` renders the screens to PNGs from last season's data (no live spoilers, no screen-recording permission needed). `--player-test` plays one highlight per channel **muted** offscreen and prints player states only. `--mini-test` does the same for one highlight while moving it into the mini player and back. Never screenshot a playing video: the broadcast graphics show the score.
 

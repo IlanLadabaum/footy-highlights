@@ -89,6 +89,7 @@ struct CompetitionsView: View {
 }
 
 struct CompetitionTile: View {
+    @Environment(AppModel.self) private var model
     let competition: CompetitionSummary
     let markAll: () -> Void
 
@@ -103,11 +104,13 @@ struct CompetitionTile: View {
                 Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
             }
             .padding(16)
+            .padding(.bottom, 24)  // room for the refresh row
             .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
+        .overlay(alignment: .bottomLeading) { refreshRow }
         .overlay(alignment: .bottomTrailing) {
             if competition.unwatchedCount > 0 {
                 Button("Mark all as watched", action: markAll)
@@ -116,6 +119,32 @@ struct CompetitionTile: View {
                     .padding(12)
             }
         }
+    }
+
+    /// Bottom-left: the league's own refresh button and when it was last updated.
+    private var refreshRow: some View {
+        HStack(spacing: 6) {
+            if model.isRefreshing(competition.id) {
+                ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+            } else {
+                Button {
+                    Task { await model.refreshLeague(competition.id) }
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(.caption)
+                }
+                .buttonStyle(.borderless)
+                .help("Refresh \(competition.config.name)")
+                .accessibilityLabel("Refresh \(competition.config.name)")
+            }
+            Text(updatedText).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(12)
+    }
+
+    private var updatedText: String {
+        if model.isRefreshing(competition.id) { return "Updating…" }
+        guard let date = model.leagueUpdated[competition.id] else { return "Not updated yet" }
+        return "Last updated: \(Formatting.lastUpdated(date))"
     }
 
     private var subtitle: String {

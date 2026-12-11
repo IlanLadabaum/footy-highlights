@@ -36,6 +36,8 @@ A free, open-source app that collects official football match highlight videos a
 
 ## Open questions (global scope)
 
+- [DECIDED] [BUILT 2026-12-10] **Per-league refresh and launch behaviour**: per-league buttons and "Last updated" on tiles, league-only Refresh inside a league, queued refreshes, "Check for updates on launch" (up to ten leagues). See [App Structure & Data Flow](App%20Structure%20%26%20Data%20Flow.md#per-league-refresh-requested-2026-12-10-planning).
+
 
 ## Build
 
@@ -43,7 +45,7 @@ A free, open-source app that collects official football match highlight videos a
 
 ## Future features (not in current scope)
 
-- [DECIDED] (after v1) **More leagues**: NWSL, WSL, EFL Championship / League One / League Two, Turkish Süper Lig. See [Video Sources](Video%20Sources.md#leagues-to-add-after-v1). *(user, 2026-10-12 and 2026-11-01)*
+- [DECIDED] (after v1) **More leagues**: NWSL, WSL, EFL Championship / League One / League Two, Turkish Süper Lig. Championship [BUILT 2026-12-05]; NWSL and WSL [BUILT 2026-12-10, agent choices awaiting review in DEVIATIONS]. See [Video Sources](Video%20Sources.md#leagues-to-add-after-v1). *(user, 2026-10-12 and 2026-11-01)*
 - [DECIDED] (after v1) UCL knockout bracket, only once the path to the final is fixed. See [League Table Context](League%20Table%20Context.md).
 
 - [PROPOSED] (future) Setting to prefer extended or normal highlights. *(user idea, 2026-10-11)*

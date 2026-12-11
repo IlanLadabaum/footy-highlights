@@ -102,12 +102,16 @@ public struct CompetitionConfig: Codable, Sendable, Hashable, Identifiable {
     public var id: String
     public var name: String
     public var priority: Int
-    /// Nil when football-data's free tier doesn't cover the competition (always uses the no-key behaviour).
+    /// Nil when football-data's free tier doesn't cover the competition.
     public var footballDataCode: String?
+    /// Bzzoiro Sports Data league ID, for competitions football-data's free tier lacks (needs a Bzzoiro key).
+    public var bzzoiroLeagueId: Int?
     public var roundStyle: RoundStyle?
     public var roundNoun: String?
     public var tiebreak: TiebreakRule?
     public var isCup: Bool?
+    /// The season runs within one calendar year (NWSL: March to November) instead of August to May.
+    public var seasonIsCalendarYear: Bool?
     public var sources: [SourceConfig]
     /// Table positions that lead somewhere (Europe, knockouts, promotion, relegation), by standard allocation.
     public var tableZones: [TableZone]?
@@ -117,8 +121,26 @@ public struct CompetitionConfig: Codable, Sendable, Hashable, Identifiable {
         tableZones?.first { (($0.from)...($0.to)).contains(position) }?.kind
     }
 
+    /// The API key this competition's fixtures and table come from, if any.
+    public var fixtureKey: APIKeyKind? {
+        if footballDataCode != nil { return .footballData }
+        if bzzoiroLeagueId != nil { return .bzzoiro }
+        return nil
+    }
+
+    /// Where its current standings (used to spot point deductions) are cached.
+    public var standingsCode: String? {
+        footballDataCode ?? bzzoiroLeagueId.map { "BZ\($0)" }
+    }
+
     public var effectiveRoundStyle: RoundStyle { roundStyle ?? .league }
     public var cup: Bool { isCup ?? false }
+
+    /// How far back the YouTube scan goes for this competition's current season.
+    public func scanCutoff(now: Date) -> Date {
+        if seasonIsCalendarYear ?? false { return Season.calendarYearCutoff(containing: now) }
+        return Season.scanCutoff(forSeason: Season.year(containing: now))
+    }
 
     /// Channels whose videos play in the app, in the default order (first = preferred).
     public var playableChannels: [String] { sources.filter { $0.effectiveRole == .primary }.map(\.channel) }
@@ -154,6 +176,7 @@ public enum TableZoneKind: String, Codable, Sendable, Hashable, CaseIterable {
     case conferenceLeague
     case knockouts
     case knockoutPlayoff
+    case playoffs
     case promotion
     case promotionPlayoff
     case relegationPlayoff
@@ -168,6 +191,7 @@ public enum TableZoneKind: String, Codable, Sendable, Hashable, CaseIterable {
         case .conferenceLeague: "Conference League"
         case .knockouts: "Round of 16"
         case .knockoutPlayoff: "Knockout play-off"
+        case .playoffs: "Playoffs"
         case .promotion: "Promotion"
         case .promotionPlayoff: "Promotion play-off"
         case .relegationPlayoff: "Relegation play-off"

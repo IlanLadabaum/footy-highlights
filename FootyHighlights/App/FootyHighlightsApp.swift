@@ -26,9 +26,11 @@ struct FootyHighlightsApp: App {
         }
         .commands {
             CommandGroup(after: .toolbar) {
-                Button("Refresh") { Task { await model.refresh() } }
-                    .keyboardShortcut("r", modifiers: .command)
-                    .disabled(model.isRefreshing || !model.hasYouTubeKey)
+                Button(model.currentCompetitionId == nil ? "Refresh" : "Refresh This League") {
+                    Task { await model.refreshCurrent() }
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(!model.canRefreshCurrent)
             }
         }
 

@@ -1,16 +1,91 @@
 import FootyKit
 import SwiftUI
 
+enum BzzoiroKeyText {
+    static func usedFor(_ leagues: String) -> String {
+        "Used for: \(leagues). They stay off without it. Adds their fixtures, round numbers, "
+            + "matches without highlights and league tables."
+    }
+}
+
+/// Asks for the Bzzoiro key when a league that needs it is turned on. Cancel leaves those leagues off.
+struct BzzoiroKeyPrompt: View {
+    /// The leagues being turned on.
+    let leagueIds: Set<String>
+    /// What Save does with the key. Default: store it, turn the leagues on and fetch them.
+    var save: ((AppModel, String) async -> Void)?
+    var onCancel: () -> Void = {}
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var key = ""
+    @State private var saving = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("\(names) \(leagueIds.count == 1 ? "needs" : "need") a free key").font(.title2.weight(.semibold))
+            Text(
+                "Fixtures, results and tables for \(names) come from Bzzoiro Sports Data, which needs your own "
+                    + "free key. Without it \(leagueIds.count == 1 ? "this league stays" : "these leagues stay") off."
+            )
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            SecureField("Paste your Bzzoiro token", text: $key).textFieldStyle(.roundedBorder)
+            Link("Register for a free key", destination: Formatting.bzzoiroKeyURL).font(.callout)
+            HStack {
+                Spacer()
+                Button("Cancel") {
+                    onCancel()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
+                Button("Save and turn on") {
+                    saving = true
+                    Task {
+                        if let save {
+                            await save(model, key)
+                        } else {
+                            await model.saveBzzoiroKey(key, enabling: leagueIds)
+                        }
+                        dismiss()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty || saving)
+            }
+        }
+        .padding(24)
+        .frame(width: 440)
+    }
+
+    private var names: String {
+        Formatting.list(model.config.competitionsByPriority.filter { leagueIds.contains($0.id) }.map(\.name))
+    }
+}
+
+/// Identifiable wrapper so a set of league IDs can drive `.sheet(item:)`.
+struct PendingKeyLeagues: Identifiable {
+    let ids: Set<String>
+    var id: String { ids.sorted().joined(separator: ",") }
+}
+
 /// On/off toggle for every supported league, in priority order. Changes apply immediately.
 struct LeagueToggleList: View {
     @Environment(AppModel.self) private var model
+    @State private var pendingKey: PendingKeyLeagues?
 
     var body: some View {
         ForEach(model.config.competitionsByPriority) { competition in
             Toggle(
                 isOn: Binding(
                     get: { model.isEnabled(competition.id) },
-                    set: { model.setLeague(competition.id, enabled: $0) }
+                    set: { on in
+                        if on, model.needsMissingKey(competition.id) {
+                            pendingKey = PendingKeyLeagues(ids: [competition.id])
+                        } else {
+                            model.setLeague(competition.id, enabled: on)
+                        }
+                    }
                 )
             ) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -19,11 +94,13 @@ struct LeagueToggleList: View {
                 }
             }
         }
+        .sheet(item: $pendingKey) { pending in BzzoiroKeyPrompt(leagueIds: pending.ids).environment(model) }
     }
 
     private func sourceNote(_ competition: CompetitionConfig) -> String {
         let channels = model.sources(for: competition).compactMap { model.config.channels[$0]?.name }
-        return "Highlights from " + channels.joined(separator: ", then ")
+        let note = "Highlights from " + channels.joined(separator: ", then ")
+        return model.needsMissingKey(competition.id) ? note + ". Needs a Bzzoiro key." : note
     }
 }
 
@@ -51,6 +128,7 @@ struct LeaguePickerSheet: View {
 struct FirstLeagueChoiceSheet: View {
     @Environment(AppModel.self) private var model
     @State private var chosen: Set<String> = []
+    @State private var pendingKey: PendingKeyLeagues?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -63,7 +141,8 @@ struct FirstLeagueChoiceSheet: View {
             Form {
                 ForEach(model.config.competitionsByPriority) { competition in
                     Toggle(
-                        competition.name,
+                        model.needsMissingKey(competition.id)
+                            ? "\(competition.name) (needs a Bzzoiro key)" : competition.name,
                         isOn: Binding(
                             get: { chosen.contains(competition.id) },
                             set: { on in
@@ -78,7 +157,7 @@ struct FirstLeagueChoiceSheet: View {
                         chosen.count == model.config.competitions.count ? [] : Set(model.config.competitions.map(\.id))
                 }
                 Spacer()
-                Button("Continue") { model.setLeagues(chosen) }
+                Button("Continue") { finish() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
                     .disabled(chosen.isEmpty)
@@ -87,6 +166,31 @@ struct FirstLeagueChoiceSheet: View {
         }
         .frame(width: 460, height: 520)
         .interactiveDismissDisabled()
+        .sheet(item: $pendingKey) { pending in
+            // Cancel continues without the leagues that need the key; Save turns them on with the rest.
+            BzzoiroKeyPrompt(
+                leagueIds: pending.ids,
+                save: { model, key in
+                    model.storeKey(.bzzoiro, value: key)
+                    model.setLeagues(chosen)
+                },
+                onCancel: {
+                    // Without the key those leagues stay off; if nothing else was chosen, stay on this screen.
+                    let rest = chosen.subtracting(pending.ids)
+                    if rest.isEmpty { chosen = rest } else { model.setLeagues(rest) }
+                }
+            )
+            .environment(model)
+        }
+    }
+
+    private func finish() {
+        let needKey = Set(chosen.filter(model.needsMissingKey))
+        if needKey.isEmpty {
+            model.setLeagues(chosen)
+        } else {
+            pendingKey = PendingKeyLeagues(ids: needKey)
+        }
     }
 }
 
@@ -99,9 +203,36 @@ struct LeagueSettings: View {
             } footer: {
                 Text("Turned-off leagues are hidden from the home page and not downloaded, which saves API quota.")
             }
+            LaunchLeagueSettings()
             SourceOrderSettings()
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Settings → Leagues: which leagues are checked for new highlights when the app opens (up to ten).
+struct LaunchLeagueSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let chosen = model.launchLeagues
+        Section {
+            ForEach(model.followedLeagues) { competition in
+                Toggle(
+                    competition.name,
+                    isOn: Binding(
+                        get: { chosen.contains(competition.id) },
+                        set: { model.setLaunchLeague(competition.id, $0) })
+                )
+                .disabled(!chosen.contains(competition.id) && chosen.count >= AppModel.maxLaunchLeagues)
+            }
+        } header: {
+            Text("Check for updates on launch")
+        } footer: {
+            Text(
+                "Up to \(AppModel.maxLaunchLeagues) leagues (\(chosen.count) chosen). The others update when you press "
+                    + "Refresh or their own refresh button. A league updated in the last 15 minutes isn't checked again.")
+        }
     }
 }
 

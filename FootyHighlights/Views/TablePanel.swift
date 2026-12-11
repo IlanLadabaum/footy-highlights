@@ -1,16 +1,18 @@
 import FootyKit
 import SwiftUI
 
-/// The round screen's table side. Without a football-data key it's a greyed prompt.
+/// The round screen's table side. Without the fixture-data key it's a greyed prompt.
 struct TablePanel: View {
     let round: Round
     let competition: CompetitionSummary
     let highlighted: Set<Int>
 
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         switch round.layout {
         case .tableNeedsKey, .fullWidth:
-            KeyPromptPanel()
+            KeyPromptPanel(keyName: model.fixtureKeyName(competition.config))
         case .withTable:
             LeagueTableView(round: round, competition: competition, highlighted: highlighted)
         }
@@ -18,11 +20,13 @@ struct TablePanel: View {
 }
 
 struct KeyPromptPanel: View {
+    var keyName = "a football-data.org key"
+
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "tablecells")
                 .font(.system(size: 36))
-            Text("Add a football-data.org key in Settings to see league tables and round numbers.")
+            Text("Add \(keyName) in Settings to see league tables and round numbers.")
                 .multilineTextAlignment(.center)
             #if os(macOS)
                 SettingsLink { Text("Open Settings") }

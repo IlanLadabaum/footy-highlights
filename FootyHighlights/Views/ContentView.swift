@@ -27,7 +27,7 @@ struct ContentView: View {
             }
         }
         .task {
-            if AppModel.automaticRefresh { await model.refresh() }
+            if AppModel.automaticRefresh { await model.refreshOnLaunch() }
         }
     }
 }
@@ -39,7 +39,7 @@ struct RefreshToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             QueueToolbarButton()
-            if model.isRefreshing {
+            if model.currentCompetitionId.map(model.isRefreshing) ?? model.isRefreshing {
                 ProgressView().controlSize(.small)
             } else if !model.refreshErrors.isEmpty {
                 Image(systemName: "exclamationmark.triangle")
@@ -47,12 +47,12 @@ struct RefreshToolbar: ToolbarContent {
                     .help(model.refreshErrors.joined(separator: "\n"))
             }
             Button {
-                Task { await model.refresh() }
+                Task { await model.refreshCurrent() }
             } label: {
                 Label("Refresh", systemImage: "arrow.clockwise")
             }
             .help(refreshHelp)
-            .disabled(model.isRefreshing)
+            .disabled(!model.canRefreshCurrent)
             #if os(macOS)
                 SettingsLink {
                     Label("Settings", systemImage: "gearshape")
@@ -62,8 +62,14 @@ struct RefreshToolbar: ToolbarContent {
     }
 
     private var refreshHelp: String {
-        guard let last = model.lastRefresh else { return "Refresh" }
-        return "Refresh (last updated \(Formatting.relative(last)); refreshes at most every 15 minutes)"
+        if let id = model.currentCompetitionId {
+            let name = model.config.competition(id: id)?.name ?? "this league"
+            let last = model.leagueUpdated[id].map { " (last updated \(Formatting.relative($0)))" } ?? ""
+            return "Refresh \(name)\(last)"
+        }
+        guard let last = model.lastRefresh else { return "Refresh all leagues" }
+        return "Refresh all leagues (last refresh \(Formatting.relative(last)); "
+            + "leagues updated in the last 15 minutes are skipped)"
     }
 }
 

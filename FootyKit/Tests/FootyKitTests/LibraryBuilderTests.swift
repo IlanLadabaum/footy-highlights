@@ -106,6 +106,35 @@ struct LibraryBuilderTests {
         ])
     }
 
+    @Test func withoutTheBzzoiroKeyNWSLAndWSLPromptForIt() {
+        let videos = [
+            Video(id: "n1", channelKey: "nwsl", originalTitle: "FULL HIGHLIGHTS | Gotham FC vs. Seattle Reign",
+                  publishedAt: TestData.date("2026-10-04T17:00:00Z"), durationSeconds: 560),
+            Video(id: "w1", channelKey: "wsl", originalTitle: "Teaser! | Chelsea v Arsenal | Barclays WSL 26/27",
+                  publishedAt: TestData.date("2026-10-04T17:00:00Z"), durationSeconds: 540),
+            Video(id: "w2", channelKey: "wsl", originalTitle: "FULL MATCH: Chelsea v Arsenal | Barclays WSL 26/27",
+                  publishedAt: TestData.date("2026-10-04T17:00:00Z"), durationSeconds: 6000),
+        ]
+        let library = builder.build(fixtures: [], videos: videos, flags: [:])
+        let nwsl = library.competition("NWSL")!
+        #expect(nwsl.rounds.map(\.layout) == [.tableNeedsKey])
+        #expect(nwsl.rounds[0].matches.map(\.neutralTitle) == ["Gotham FC v Seattle Reign · NWSL"])
+        #expect(nwsl.rounds[0].matches[0].spoilerProneTitle == false)
+        let wsl = library.competition("WSL")!
+        #expect(wsl.rounds.map(\.layout) == [.tableNeedsKey])
+        #expect(wsl.rounds[0].matches.map(\.neutralTitle) == ["Chelsea v Arsenal · Women's Super League"])
+        #expect(wsl.rounds[0].matches[0].spoilerProneTitle == true)
+    }
+
+    @Test func nwslSeasonIsTheCalendarYear() {
+        let nwsl = TestData.config.competition(id: "NWSL")!
+        let pl = TestData.config.competition(id: "PL")!
+        let july = TestData.date("2027-07-15T12:00:00Z")
+        #expect(nwsl.scanCutoff(now: july) == TestData.date("2027-01-01T00:00:00Z"))
+        #expect(pl.scanCutoff(now: july) == TestData.date("2027-08-01T00:00:00Z"))
+        #expect(nwsl.scanCutoff(now: TestData.date("2026-12-10T12:00:00Z")) == TestData.date("2026-01-01T00:00:00Z"))
+    }
+
     @Test func unmatchedVideoStillShowsInNearestRound() {
         // Leeds plays in this league (matchday 1) but not this week, and the other team is unknown:
         // the video can't be matched, but one recognised team means it isn't another league's video.

@@ -50,6 +50,19 @@
       "channelId": "UCwNqHDsnBCKT-olwJwIFyfg",
       "name": "FOX Sports",
       "titlePattern": "^(?<home>.+?) vs\\.? (?<away>.+?) Highlights? *(?:\\||⚽\ufe0f?) *UEFA Nations League\\b"
+    },
+    "nwsl": {
+      "channelId": "UCL4xu08EDu0ZFZsBJUB0chw",
+      "name": "NWSL",
+      "titlePattern": "^(?=FULL HIGHLIGHTS|.+ - Game Highlights)(?:FULL HIGHLIGHTS *[|:] *)?(?<home>[^|:]+?) vs\\.? (?<away>[^|]+?)(?: *- *Game Highlights.*)?$",
+      "maxDurationSeconds": 1500
+    },
+    "wsl": {
+      "channelId": "UCnQpt1UxLq00NFULxTDHMww",
+      "name": "Barclays Women's Super League",
+      "titlePattern": "^(?!FULL MATCH)(?!.*\\bPreview\\b)[^|]*\\| *(?<home>[^|]+?) v (?<away>[^|]+?)(?: Highlights)? *\\| *Barclays WSL\\b",
+      "spoilerProneTitles": true,
+      "maxDurationSeconds": 1500
     }
   },
   "competitions": [
@@ -137,11 +150,43 @@
       ]
     },
     {
+      "id": "CHAMPIONSHIP",
+      "name": "Championship",
+      "priority": 9,
+      "footballDataCode": "ELC",
+      "roundNoun": "Matchday",
+      "tiebreak": "premierLeague",
+      "tableZones": [{ "from": 1, "to": 2, "kind": "promotion" }, { "from": 3, "to": 6, "kind": "promotionPlayoff" }, { "from": 22, "to": 24, "kind": "relegation" }],
+      "sources": [
+        { "channel": "cbs", "label": "^EFL Championship$" }
+      ]
+    },
+    {
       "id": "UNL",
       "name": "Nations League",
       "priority": 8,
       "isCup": true,
       "sources": [{ "channel": "foxsports" }]
+    },
+    {
+      "id": "NWSL",
+      "name": "NWSL",
+      "priority": 10,
+      "seasonIsCalendarYear": true,
+      "bzzoiroLeagueId": 72,
+      "tiebreak": "premierLeague",
+      "tableZones": [{ "from": 1, "to": 8, "kind": "playoffs" }],
+      "sources": [{ "channel": "nwsl" }]
+    },
+    {
+      "id": "WSL",
+      "name": "Women's Super League",
+      "priority": 11,
+      "bzzoiroLeagueId": 115,
+      "roundNoun": "Matchday",
+      "tiebreak": "premierLeague",
+      "tableZones": [{ "from": 1, "to": 2, "kind": "championsLeague" }, { "from": 3, "to": 3, "kind": "championsLeagueQualifying" }, { "from": 14, "to": 14, "kind": "relegation" }],
+      "sources": [{ "channel": "wsl" }]
     }
   ],
   "teamDisplayNames": {
@@ -167,7 +212,14 @@
     "Frankfurt": "Eintracht Frankfurt",
     "Bayern": "Bayern Munich",
     "Santander": "Racing Santander",
-    "Deportivo": "Deportivo La Coruña"
+    "Deportivo": "Deportivo La Coruña",
+    "NJ/NY Gotham FC": "Gotham FC",
+    "Tottenham FC": "Tottenham Hotspur",
+    "Birmingham City W.F.C.": "Birmingham City",
+    "Charlton Athletic WFC": "Charlton Athletic",
+    "Chelsea FC": "Chelsea",
+    "Liverpool FC": "Liverpool",
+    "Racing Louisville": "Racing Louisville FC"
   },
   "teamAliases": {
     "wolves": "wolverhampton wanderers",

@@ -33,7 +33,7 @@ public struct LibraryBuilder: Sendable {
         }
 
         let summaries = config.competitionsByPriority.map { competition in
-            let compFixtures = competition.footballDataCode == nil ? [] : (fixturesByCompetition[competition.id] ?? [])
+            let compFixtures = competition.fixtureKey == nil ? [] : (fixturesByCompetition[competition.id] ?? [])
             // Only the viewer's chosen in-app sources (plus browser-only fallbacks).
             let channels = options.channels(for: competition, config: config)
             let parsed = (parsedByCompetition[competition.id] ?? []).filter { video, title in
@@ -109,7 +109,12 @@ public struct LibraryBuilder: Sendable {
             let started = roundFixtures.contains { $0.utcDate <= now || primaryByFixture[$0.id] != nil }
             guard started else { continue }
             let roundId = RoundID(competitionId: competition.id, key: key)
-            let name = roundName(competition: competition, fixture: roundFixtures[0])
+            let dates = roundFixtures.map(\.utcDate)
+            // Leagues without matchday numbers (NWSL) are grouped into weekend / midweek windows.
+            let name =
+                key.hasPrefix("date:")
+                ? dateWindowName(start: dates.min()!, end: dates.max()!)
+                : roundName(competition: competition, fixture: roundFixtures[0])
             let entries = roundFixtures.sorted { ($0.utcDate, $0.id) < ($1.utcDate, $1.id) }.map { fixture in
                 fixtureEntry(fixture, roundId: roundId, roundName: name, context: context)
             }
@@ -241,6 +246,8 @@ public struct LibraryBuilder: Sendable {
         options: LibraryOptions
     ) -> [Round] {
         var rounds: [RoundID: Round] = [:]
+        // No fixture source exists for this league, so no key would add a table.
+        let noTableData = competition.fixtureKey == nil
         let playable = parsed.filter { $0.1.role == .primary && $0.1.mentionText == nil }
         for (video, title) in dedupe(playable, cut: options.defaultCut) {
             let id: RoundID
@@ -250,12 +257,12 @@ public struct LibraryBuilder: Sendable {
                 id = RoundID(competitionId: competition.id, key: "title:\(TeamNames.normalize(pretty))")
                 name = pretty
                 let knockout = !pretty.localizedCaseInsensitiveContains("league phase")
-                layout = competition.cup || knockout ? .fullWidth : .tableNeedsKey
+                layout = competition.cup || knockout || noTableData ? .fullWidth : .tableNeedsKey
             } else {
                 let window = dateWindow(for: video.publishedAt)
                 id = RoundID(competitionId: competition.id, key: "date:\(dayKey(window.start))")
                 name = window.name
-                layout = competition.cup ? .fullWidth : .tableNeedsKey
+                layout = competition.cup || noTableData ? .fullWidth : .tableNeedsKey
             }
             let entry = videoEntry(
                 video, title, competition: competition, roundId: id,
@@ -359,7 +366,10 @@ public struct LibraryBuilder: Sendable {
     }
 
     func roundKey(for fixture: Fixture) -> String {
-        "md:\(fixture.stage):\(fixture.matchday.map(String.init) ?? "-")"
+        if !fixture.isKnockout, fixture.matchday == nil {
+            return "date:\(dayKey(dateWindow(for: fixture.utcDate).start))"
+        }
+        return "md:\(fixture.stage):\(fixture.matchday.map(String.init) ?? "-")"
     }
 
     func roundName(competition: CompetitionConfig, fixture: Fixture) -> String {

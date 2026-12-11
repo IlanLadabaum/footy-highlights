@@ -96,6 +96,19 @@ public final class Store {
         save()
     }
 
+    /// Videos to look up by ID: not returned by the API since `seenBefore`, or with no length yet.
+    public func videosToRecheck(seenBefore: Date) -> [Video] {
+        let records = (try? context.fetch(FetchDescriptor<VideoRecord>())) ?? []
+        return records.filter { $0.lastSeenAt < seenBefore || $0.durationSeconds == nil }.map(\.video)
+    }
+
+    public func deleteVideos(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        let records = (try? context.fetch(FetchDescriptor<VideoRecord>())) ?? []
+        for record in records where ids.contains(record.videoId) { context.delete(record) }
+        save()
+    }
+
     public func setDurations(_ durations: [String: Int]) {
         guard !durations.isEmpty else { return }
         let records = (try? context.fetch(FetchDescriptor<VideoRecord>())) ?? []
